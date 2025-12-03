@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Administración</title>
+    <style>
+        /* --- ESTILOS VISUALES --- */
+        body { 
+            font-family: 'Segoe UI', Roboto, Arial, sans-serif; 
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+            padding: 10px;
+        }
+
+        .card { 
+            background: white; 
+            width: 100%; 
+            max-width: 800px; 
+            padding: 30px; 
+            border-radius: 20px; 
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2); 
+            text-align: center; 
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h2 { color: #2c3e50; margin-bottom: 5px; }
+        p { color: #7f8c8d; margin-bottom: 25px; }
+
+        /* --- HEADER DEL SIMULADOR --- */
+        .simulator-header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+
+        .simulator-title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #2c3e50;
+            text-align: center;
+            margin: 0;
+        }
+
+        .simulator-icon {
+            font-size: 2.5rem;
+        }
+
+        /* --- LOGIN --- */
+        #login-screen { display: block; }
+        input[type="password"] {
+            padding: 15px; font-size: 1.1rem; width: 80%; margin-bottom: 15px;
+            border: 2px solid #dfe6e9; border-radius: 10px; outline: none; transition: 0.3s;
+        }
+        input[type="password"]:focus { border-color: #0984e3; }
+
+        /* --- BOTONES --- */
+        .btn-action {
+            background-color: #0984e3; color: white; border: none; padding: 15px 40px;
+            font-size: 1rem; border-radius: 50px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 5px 15px rgba(9, 132, 227, 0.3); transition: 0.2s;
+            width: 100%; max-width: 250px;
+        }
+        .btn-action:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(9, 132, 227, 0.4); }
+        .btn-action:active:not(:disabled) { transform: scale(0.98); }
+        .btn-action:disabled { opacity: 0.6; cursor: not-allowed; }
+
+        /* --- BOTONES ESPECIALES --- */
+        .btn-pause {
+            background-color: #f39c12;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            width: auto;
+            max-width: 120px;
+        }
+        
+        .btn-resume {
+            background-color: #00b894;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            width: auto;
+            max-width: 120px;
+        }
+
+        /* --- NIVELES --- */
+        .levels-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin-top: 20px; }
+        .level-card {
+            padding: 20px; border: 2px solid #dfe6e9; background: white; border-radius: 15px;
+            cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; justify-content: center;
+        }
+        .level-card:hover { border-color: #0984e3; background: #f0f9ff; }
+        .level-card.locked { opacity: 0.6; background: #f1f2f6; cursor: not-allowed; border-color: #eee; }
+        
+        /* --- QUIZ --- */
+        .quiz-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            color: #b2bec3; 
+            font-weight: bold; 
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .quiz-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .question-text { font-size: 1.25rem; font-weight: 600; color: #2d3436; margin-bottom: 25px; line-height: 1.4; }
+        
+        .options-container { display: grid; gap: 10px; }
+        .btn-option { 
+            padding: 15px; border: 2px solid #dfe6e9; background: white; border-radius: 10px;
+            cursor: pointer; font-size: 1rem; text-align: left; color: #636e72; transition: 0.2s;
+        }
+        .btn-option:hover:not(:disabled) { background: #f1f2f6; border-color: #b2bec3; }
+        .btn-option:disabled { cursor: not-allowed; opacity: 0.7; }
+        
+        .correct { background: #00b894 !important; border-color: #00b894 !important; color: white !important; }
+        .incorrect { background: #d63031 !important; border-color: #d63031 !important; color: white !important; }
+
+        .error-msg { color: #d63031; display: none; margin-top: 10px; font-weight: bold; }
+
+        /* --- BARRA DE PROGRESO --- */
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #dfe6e9;
+            border-radius: 4px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #0984e3;
+            border-radius: 4px;
+            transition: width 0.3s;
+        }
+
+        /* --- TEMPORIZADOR --- */
+        .timer {
+            font-size: 1rem;
+            font-weight: bold;
+            color: #0984e3;
+            padding: 5px 15px;
+            border: 2px solid #0984e3;
+            border-radius: 50px;
+            display: inline-block;
+            min-width: 50px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .timer.paused {
+            color: #f39c12;
+            border-color: #f39c12;
+            opacity: 0.7;
+        }
+
+        .timer.warning { color: #f39c12; border-color: #f39c12; }
+        .timer.danger { 
+            color: #d63031; 
+            border-color: #d63031; 
+            animation: pulse 1s infinite; 
+        }
+
+        .timer.paused.danger {
+            animation: none;
+            opacity: 0.7;
+        }
+
+        @keyframes pulse { 
+            0% { opacity: 1; } 
+            50% { opacity: 0.5; } 
+            100% { opacity: 1; } 
+        }
+
+        /* --- FEEDBACK --- */
+        .feedback {
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border: 1px solid;
+            animation: fadeIn 0.3s;
+        }
+
+        .feedback.success {
+            background: #d4edda;
+            color: #155724;
+            border-color: #c3e6cb;
+        }
+
+        .feedback.error {
+            background: #f8d7da;
+            color: #721c24;
+            border-color: #f5c6cb;
+        }
+
+        .feedback.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-color: #bee5eb;
+        }
+
+        /* --- PAUSA SCREEN --- */
+        .pause-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s;
+        }
+
+        .pause-card {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            animation: scaleIn 0.3s;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .pause-emoji {
+            font-size: 4rem;
+            margin: 0 0 20px 0;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .pause-stats {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            text-align: left;
+        }
+
+        .pause-stats p {
+            margin: 8px 0;
+            color: #2c3e50;
+        }
+
+        /* --- REPASO --- */
+        .review-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+            border-left: 4px solid #d63031;
+            text-align: left;
+        }
+
+        /* --- CONFIGURACIÓN --- */
+        .config-item {
+            margin: 15px 0;
+            text-align: left;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .config-item label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+
+        .config-item input[type="range"] {
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        /* --- MODAL --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        /* --- ESTADÍSTICAS --- */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #0984e3;
+            margin: 5px 0;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #636e72;
+        }
+
+        /* --- FOOTER --- */
+        .simulator-footer {
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px solid #dfe6e9;
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Pantalla de Login -->
+    <div class="card" id="login-screen">
+        <div class="simulator-header">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title">Simulador de Administración</h1>
+        </div>
+        <p>Introduce la contraseña para acceder al banco completo de preguntas.</p>
+        <input type="password" id="password-input" placeholder="Contraseña (admin)" onkeyup="if(event.key === 'Enter') checkPassword()">
+        <br>
+        <button class="btn-action" onclick="checkPassword()">Ingresar</button>
+        <p class="error-msg" id="error-msg">⚠️ Contraseña incorrecta</p>
+        <div class="simulator-footer">
+            Sistema de práctica y evaluación para estudiantes de administración
+        </div>
+    </div>
+
+    <!-- Pantalla de Niveles -->
+    <div class="card" id="level-screen">
+        <div class="simulator-header">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title">Simulador de Administración</h1>
+        </div>
+        <h2>Selecciona un Nivel</h2>
+        <div class="progress-bar">
+            <div class="progress-fill" id="global-progress" style="width: 0%"></div>
+        </div>
+        <p id="progress-text">Progreso general: 0%</p>
+        <p>Completa los niveles para desbloquear los siguientes.</p>
+        <div class="levels-grid" id="levels-container"></div>
+        <div style="margin-top: 30px;">
+            <button class="btn-action" onclick="showConfig()" style="background-color: #636e72; margin: 5px;">⚙️ Configuración</button>
+            <button class="btn-action" onclick="showStats()" style="background-color: #00b894; margin: 5px;">📊 Estadísticas</button>
+            <button class="btn-action" onclick="reviewWrongAnswers()" style="background-color: #f39c12; margin: 5px;">📝 Repasar Errores</button>
+            <button class="btn-action" onclick="logout()" style="background-color: #d63031; margin: 5px;">👋 Salir</button>
+        </div>
+        <p style="font-size: 0.8rem; margin-top: 15px; cursor: pointer; color: #b2bec3; display: inline-block;" onclick="resetProgress()">[Reiniciar Progreso]</p>
+        <div class="simulator-footer">
+            Niveles diseñados para evaluar conocimientos de administración empresarial
+        </div>
+    </div>
+
+    <!-- Pantalla del Quiz -->
+    <div class="card" id="quiz-screen">
+        <div class="simulator-header" style="margin-bottom: 10px;">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title" style="font-size: 1.5rem;">Simulador de Administración</h1>
+        </div>
+        <div class="quiz-header">
+            <span id="level-title-display">Nivel</span>
+            <div class="quiz-controls">
+                <span id="progress-display">0/0</span>
+                <div class="timer" id="timer">60</div>
+                <button class="btn-action btn-pause" id="pause-btn" onclick="togglePause()">⏸️ Pausar</button>
+            </div>
+        </div>
+        <div class="progress-bar">
+            <div class="progress-fill" id="question-progress" style="width: 0%"></div>
+        </div>
+        <div class="question-text" id="question">Pregunta...</div>
+        <div class="options-container" id="options"></div>
+        <button class="btn-action" id="next-btn" style="display: none; margin: 25px auto 0;">Siguiente</button>
+        <div style="margin-top: 15px; color: #0984e3; font-weight: bold;">
+            Puntuación: <span id="score">0</span> puntos
+        </div>
+        <div class="simulator-footer">
+            Responde las preguntas antes de que se agote el tiempo
+        </div>
+    </div>
+
+    <!-- Pantalla de Resultados -->
+    <div class="card" id="result-screen">
+        <div class="simulator-header">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title">Simulador de Administración</h1>
+        </div>
+        <h2 id="result-emoji" style="font-size: 4rem; margin: 0;">🏆</h2>
+        <h1 id="final-score" style="font-size: 3.5rem; color: #0984e3; margin: 10px 0;">0/0</h1>
+        <h3 id="result-title">¡Completado!</h3>
+        <div id="result-msg">Mensaje...</div>
+        <div style="margin: 20px 0;">
+            <button class="btn-action" onclick="goToLevels()" style="margin: 5px;">🏠 Volver al Menú</button>
+            <button class="btn-action" onclick="reviewWrongAnswers()" style="background-color: #f39c12; margin: 5px;" id="review-btn">📝 Repasar Errores</button>
+            <button class="btn-action" onclick="exportResults()" style="background-color: #00b894; margin: 5px;">📤 Exportar Resultados</button>
+        </div>
+        <div class="simulator-footer">
+            Resultados guardados automáticamente en tu navegador
+        </div>
+    </div>
+
+    <!-- Pantalla de Pausa -->
+    <div class="pause-overlay" id="pause-screen">
+        <div class="pause-card">
+            <div class="simulator-header" style="justify-content: center; margin-bottom: 15px;">
+                <span class="simulator-icon">⏸️</span>
+                <h2 style="color: #2c3e50; margin: 0;">Simulador de Administración</h2>
+            </div>
+            <div class="pause-emoji">⏸️</div>
+            <h2 style="color: #f39c12; margin-bottom: 10px;">SIMULADOR EN PAUSA</h2>
+            <p>El tiempo se ha detenido. Tómate un descanso o revisa tu progreso.</p>
+            
+            <div class="pause-stats">
+                <p><strong>Tiempo restante antes de pausar:</strong> <span id="pause-time">60</span>s</p>
+                <p><strong>Pregunta actual:</strong> <span id="pause-question">1</span>/<span id="pause-total">25</span></p>
+                <p><strong>Puntuación actual:</strong> <span id="pause-score">0</span> puntos</p>
+                <p><strong>Progreso en el nivel:</strong> <span id="pause-progress">0</span>%</p>
+            </div>
+            
+            <div style="margin: 25px 0;">
+                <button class="btn-action btn-resume" onclick="resumeQuiz()">▶️ Continuar</button>
+                <button class="btn-action" onclick="goToLevelsFromPause()" style="background-color: #636e72; margin-top: 10px;">🏠 Salir al Menú</button>
+                <button class="btn-action" onclick="restartLevelFromPause()" style="background-color: #d63031; margin-top: 10px;">🔄 Reiniciar Nivel</button>
+            </div>
+            
+            <p style="font-size: 0.9rem; color: #b2bec3; margin-top: 20px;">
+                Presiona ESC o haz clic fuera para continuar
+            </p>
+        </div>
+    </div>
+
+    <!-- Pantalla de Repaso -->
+    <div class="card" id="review-screen">
+        <div class="simulator-header">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title">Simulador de Administración</h1>
+        </div>
+        <h2>Repaso de Errores</h2>
+        <div id="review-container"></div>
+        <button class="btn-action" onclick="goToLevels()">🏠 Volver al Menú</button>
+        <div class="simulator-footer">
+            Aprende de tus errores para mejorar tu rendimiento
+        </div>
+    </div>
+
+    <!-- Pantalla de Estadísticas -->
+    <div class="card" id="stats-screen">
+        <div class="simulator-header">
+            <span class="simulator-icon">📚</span>
+            <h1 class="simulator-title">Simulador de Administración</h1>
+        </div>
+        <h2>Estadísticas</h2>
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="stat-level">1</div>
+                <div class="stat-label">Nivel alcanzado</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-accuracy">0%</div>
+                <div class="stat-label">Precisión</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-questions">0</div>
+                <div class="stat-label">Preguntas respondidas</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="stat-time">0s</div>
+                <div class="stat-label">Tiempo promedio</div>
+            </div>
+        </div>
+        <div id="detailed-stats" style="margin: 20px 0; text-align: left;"></div>
+        <button class="btn-action" onclick="goToLevels()">🏠 Volver al Menú</button>
+        <div class="simulator-footer">
+            Tu progreso se guarda automáticamente
+        </div>
+    </div>
+
+<script>
+    // === CONFIGURACIÓN INICIAL ===
+    const PASSWORD = "admin"; 
+    let unlockedLevel = parseInt(localStorage.getItem('adminSim_level')) || 1;
+    let currentQuestions = [];
+    let qIndex = 0;
+    let score = 0;
+    let currentLevelIndex = 0;
+    let timer;
+    let timeLeft = 60;
+    let isPaused = false;
+    let originalTimeLeft = 60;
+    let wrongAnswers = [];
+    let startTime;
+    let questionTimes = [];
+    let pauseStartTime = null;
+    let totalPausedTime = 0;
+
+    // Configuración del usuario
+    let userConfig = JSON.parse(localStorage.getItem('adminSim_config')) || {
+        tiempoPorPregunta: 60,
+        modoDificil: false,
+        mostrarExplicaciones: true,
+        sonidos: true,
+        animaciones: true,
+        pausaAutomatica: true
+    };
+
+    // === BANCO DE PREGUNTAS ===
+    const questionsByLevel = [
+        {
+            level: 1,
+            title: "Nivel 1: Conceptos Fundamentales",
+            desc: "Historia, Teoría General y Definiciones Básicas.",
+            minScore: 12,
+            questions: [
+                { q: "¿Quién propuso la Teoría General de la Administración?", o: ["Adam Smith", "Henri Fayol", "Frederick Taylor", "Max Weber"], a: 1 },
+                { q: "¿Cuál fue el objetivo principal de la administración científica de Taylor?", o: ["Colaboración social", "La 'mejor manera' de hacer un trabajo", "Incentivos grupales", "Capacitación gerencial"], a: 1 },
+                { q: "¿Cuál es el elemento clave de una organización?", o: ["Las políticas", "La estructura", "Las personas y sus relaciones", "El capital financiero"], a: 2 },
+                { q: "¿Qué implica la 'administración por contacto directo'?", o: ["Supervisión remota", "Interacción directa en el área laboral", "Reuniones virtuales", "Evaluación escrita"], a: 1 },
+                { q: "¿Qué significan las siglas ROWE en el caso Best Buy?", o: ["Reducción de horarios", "Entorno Laboral basado solo en Resultados", "Reorganización Operativa", "Rotación de empleados"], a: 1 },
+                { q: "¿Cuál NO es uno de los 5 grandes rasgos de personalidad?", o: ["Resiliencia", "Extroversión", "Afabilidad", "Minuciosidad"], a: 0 },
+                { q: "¿Qué componente de la actitud se refiere a creencias y opiniones?", o: ["Cognitivo", "Afectivo", "Conductual", "Emocional"], a: 0 },
+                { q: "¿Qué cambio de la Revolución Industrial influyó más en la administración?", o: ["Leyes laborales", "Sustitución de fuerza humana por máquinas", "Sindicatos", "Contabilidad"], a: 1 },
+                { q: "La administración busca alcanzar propósitos mediante:", o: ["Planeación, Organización, Dirección y Control", "Solo eficiencia", "Coordinación y ventas", "Supervisión estricta"], a: 0 },
+                { q: "¿Qué habilidades son más críticas para un gerente de alto nivel?", o: ["Técnicas", "Conceptuales y de diseño", "Mecánicas", "Operativas"], a: 1 },
+                { q: "¿Qué roles gerenciales de Mintzberg implican interactuar con personas y deberes ceremoniales?", o: ["Interpersonales", "Administrativos", "Decisorios", "Informativos"], a: 0 },
+                { q: "¿Cuál NO es un desafío mencionado para los gerentes?", o: ["Trabajo ingrato", "Responsabilidades rutinarias", "Acceso ilimitado a recursos financieros", "Interrupciones frecuentes"], a: 2 },
+                { q: "¿Qué es la eficacia organizacional?", o: ["Ahorrar dinero", "Medida de cuán apropiados son los objetivos y su cumplimiento", "Satisfacción del cliente", "Hacer las cosas rápido"], a: 1 },
+                { q: "En 'La riqueza de las naciones', Adam Smith destacó:", o: ["La burocracia", "La división del trabajo (especialización)", "La Teoría X", "Las Relaciones Humanas"], a: 1 },
+                { q: "¿Qué implica la sustentabilidad en el trabajo gerencial?", o: ["Ignorar el medio ambiente", "Solo beneficios económicos", "Integrar oportunidades económicas, ambientales y sociales", "Solo responsabilidad social"], a: 2 },
+                { q: "¿Qué se entiende por 'Productividad'?", o: ["Cantidad de empleados", "Bienes producidos + Insumos necesarios", "Solo ganancias netas", "Calidad del servicio"], a: 1 },
+                { q: "En la administración, ¿quiénes tienen un enfoque táctico y de ejecución?", o: ["Gerentes de alto nivel", "Empleados no gerenciales", "Directores", "Consultores externos"], a: 1 },
+                { q: "¿Qué limita las decisiones de los gerentes?", o: ["El entorno externo y la cultura organizacional", "Solo el presupuesto", "La tecnología", "Los sindicatos"], a: 0 },
+                { q: "¿Cuál es un ejemplo de manifestación incipiente de la administración?", o: ["Las pirámides de Egipto", "La computadora", "El Internet", "La electricidad"], a: 0 },
+                { q: "¿Qué es el comportamiento organizacional?", o: ["Estudio de la estructura", "Gestión de procesos", "Análisis de acciones de personas en el trabajo", "Evaluación financiera"], a: 2 },
+                { q: "¿Cuál es el propósito del control en las organizaciones?", o: ["Garantizar autonomía", "Asegurar que las actividades contribuyan a los objetivos", "Eliminar supervisión", "Aumentar burocracia"], a: 1 },
+                { q: "¿Quién propuso los principios de la administración científica?", o: ["Fayol", "Taylor", "Weber", "Mayo"], a: 1 },
+                { q: "¿Qué es la eficiencia?", o: ["Hacer lo correcto", "Hacer las cosas bien con mínimos recursos", "Alcanzar objetivos", "Satisfacer al cliente"], a: 1 },
+                { q: "¿Qué es la eficacia?", o: ["Uso de recursos", "Hacer las cosas correctas para lograr objetivos", "Reducción de costos", "Velocidad de producción"], a: 1 },
+                { q: "¿Qué es la responsabilidad social empresarial (RSE)?", o: ["Cumplir leyes", "Obligación de buscar metas a largo plazo para bien de la sociedad", "Ganar dinero", "Pagar impuestos"], a: 1 }
+            ]
+        },
+        {
+            level: 2,
+            title: "Nivel 2: Estructura, Procesos y Herramientas",
+            desc: "Planeación, Control, Matriz BCG y Estructuras.",
+            minScore: 12,
+            questions: [
+                { q: "¿Qué se evalúa en un producto 'Perro' en la Matriz BCG?", o: ["Alta participación", "Alto crecimiento", "Baja participación y bajo crecimiento", "Rentabilidad media"], a: 2 },
+                { q: "¿Cuál es el propósito de la departamentalización por clientes?", o: ["Por funciones", "Por zona geográfica", "Por necesidades comunes de clientes", "Por horarios"], a: 2 },
+                { q: "¿Cuáles son los tres pasos del proceso de control?", o: ["Planear, Hacer, Verificar", "Medir desempeño, Comparar con estándar, Corregir", "Contratar, Entrenar, Despedir", "Analizar, Diseñar, Implementar"], a: 1 },
+                { q: "¿Qué es el control preventivo?", o: ["Durante la actividad", "Después de la actividad", "Antes de la actividad", "Solo financiero"], a: 2 },
+                { q: "¿Qué es el Benchmarking?", o: ["Espionaje", "Búsqueda de mejores prácticas para mejorar desempeño", "Reducción de personal", "Aumento de precios"], a: 1 },
+                { q: "¿Qué tipo de acción correctiva busca solucionar problemas de raíz?", o: ["Acción correctiva inmediata", "Acción correctiva básica", "Acción disciplinaria", "Acción preventiva"], a: 1 },
+                { q: "¿Qué características deben tener los objetivos bien redactados?", o: ["Ambiguos", "No medibles", "Desafiantes pero logrables", "Secretos"], a: 2 },
+                { q: "¿Qué mide la liquidez en el análisis financiero?", o: ["Rentabilidad total", "Capacidad de pagar deudas a corto plazo", "Eficiencia", "Satisfacción"], a: 1 },
+                { q: "¿Qué es una cultura organizacional fuerte?", o: ["Valores compartidos por la mayoría", "Reglas estrictas escritas", "Liderazgo autoritario", "Muchos beneficios"], a: 0 },
+                { q: "¿Qué es el 'rango de variación' en control?", o: ["Cantidad de empleados", "Parámetros aceptables entre desempeño real y estándar", "Frecuencia de evaluación", "Costos variables"], a: 1 },
+                { q: "¿Qué implica la evaluación de resultados en administración estratégica?", o: ["Identificar misión", "Determinar efectividad de estrategias", "Crear objetivos", "Cambiar personal"], a: 1 },
+                { q: "¿Qué descripción se ajusta mejor a los planes direccionales?", o: ["Lineamientos generales y flexibles", "Muy específicos", "A corto plazo", "Rígidos"], a: 0 },
+                { q: "¿Qué son las 'Organizaciones Informales'?", o: ["Sin estructura ni reglas formalizadas", "Con manuales estrictos", "Solo para lucro", "Ilegales"], a: 0 },
+                { q: "¿Qué es el análisis de presupuestos?", o: ["Incrementar costos", "Evaluar estándares cuantitativos y desviaciones", "Reducir gastos", "Auditoría externa"], a: 1 },
+                { q: "El control que entra en acción MIENTRAS una actividad está en progreso se llama:", o: ["Preventivo", "Concurrente", "De retroalimentación", "Estratégico"], a: 1 },
+                { q: "¿Cuál NO es un método común de departamentalización?", o: ["Por función", "Por producto", "Por ubicación", "Departamentalización temporal"], a: 3 },
+                { q: "¿Qué se debe hacer con un producto 'Perro' según la BCG?", o: ["Invertir más", "Comparar recursos/beneficios (posible desinversión)", "No hacer nada", "Lanzarlo de nuevo"], a: 1 },
+                { q: "¿Qué datos provee un SAI (Sistema de Info)?", o: ["Datos financieros", "Datos crudos sin analizar", "Datos históricos", "Rumores"], a: 1 },
+                { q: "¿Cuál es una práctica laboral de alto rendimiento?", o: ["Equipos autoadministrados", "Decisiones centralizadas", "Información oculta", "Trabajos fijos"], a: 0 },
+                { q: "¿Qué implica el paso de evaluación de resultados?", o: ["Identificar misión", "Determinar efectividad de estrategias", "Desarrollar objetivos", "Implementar cambios"], a: 1 },
+                { q: "¿Qué es el entorno externo?", o: ["Fuerzas fuera de la organización que afectan su desempeño", "El clima laboral", "Los empleados", "Los gerentes"], a: 0 },
+                { q: "¿Qué es la cadena de mando?", o: ["Línea de autoridad continua", "Lista de empleados", "Reglamento interno", "Proceso de producción"], a: 0 },
+                { q: "¿Qué es la amplitud de control?", o: ["Número de empleados que un gerente puede supervisar eficazmente", "Tamaño de la oficina", "Presupuesto asignado", "Horas de trabajo"], a: 0 },
+                { q: "¿Qué es la centralización?", o: ["Grado en que la toma de decisiones se concentra en un solo punto", "Delegación total", "Trabajo en equipo", "Uso de tecnología"], a: 0 },
+                { q: "¿Qué es la formalización?", o: ["Uso de ropa formal", "Grado en que los trabajos están estandarizados", "Reuniones diarias", "Contratos temporales"], a: 1 }
+            ]
+        },
+        {
+            level: 3,
+            title: "Nivel 3: Liderazgo y Comportamiento Humano",
+            desc: "RRHH, Liderazgo Situacional, Poder y Motivación.",
+            minScore: 12,
+            questions: [
+                { q: "¿Cuál es el objetivo principal del reclutamiento?", o: ["Despedir personal", "Localizar y atraer candidatos capaces", "Evaluar desempeño", "Capacitar empleados"], a: 1 },
+                { q: "Estilo de liderazgo con comunicación bidireccional y rol de facilitador:", o: ["Delegar", "Dirigir", "Participar", "Autocrático"], a: 2 },
+                { q: "Según Hersey y Blanchard, si la gente es incapaz pero está dispuesta (R2), el líder debe:", o: ["Delegar", "Persuadir (Alta tarea, alta relación)", "Participar", "Dirigir"], a: 1 },
+                { q: "¿Qué es la disonancia cognitiva?", o: ["Coherencia total", "Incompatibilidad entre actitudes o comportamiento", "Alta motivación", "Baja inteligencia emocional"], a: 1 },
+                { q: "¿Qué es el 'poder del experto'?", o: ["Poder por puesto jerárquico", "Poder para castigar", "Poder basado en conocimientos o habilidades especiales", "Poder carismático"], a: 2 },
+                { q: "Persona pragmática que cree que 'el fin justifica los medios':", o: ["Alto Maquiavelismo", "Narcisista", "Proactiva", "Resiliente"], a: 0 },
+                { q: "¿Qué es el comportamiento cívico organizacional (CCO)?", o: ["Cumplir el horario", "Ayudar a compañeros sin esperar recompensa", "Hacer huelga", "Seguir órdenes"], a: 1 },
+                { q: "¿Qué evalúa el Cuadro de Mando Integral?", o: ["Solo finanzas", "Finanzas, Clientes, Procesos y Aprendizaje", "Ventas y Marketing", "Producción y Calidad"], a: 1 },
+                { q: "Liderazgo que inspira y motiva a los empleados a trascender sus intereses:", o: ["Transaccional", "Transformacional", "Laissez-faire", "Autocrático"], a: 1 },
+                { q: "¿Qué es el desarrollo organizacional?", o: ["Contratar más gente", "Estrategia para mejorar eficacia y bienestar organizacional", "Comprar software", "Pagar bonos"], a: 1 },
+                { q: "¿Cuál de las siguientes es una dimensión de la inteligencia emocional?", o: ["Fuerza física", "Autoconocimiento", "Coeficiente intelectual", "Memoria"], a: 1 },
+                { q: "¿Qué estilo de liderazgo proporciona poca dirección y poco apoyo?", o: ["Dirigir", "Persuadir", "Participar", "Delegar"], a: 3 },
+                { q: "¿Qué es la gestión de la diversidad?", o: ["Selección de personal", "Prácticas que promueven inclusión de diferentes orígenes", "Evaluación de desempeño", "Recompensa por habilidades"], a: 1 },
+                { q: "¿Qué es el 'pago variable'?", o: ["Sueldo fijo", "Compensación que depende del desempeño", "Pago por antigüedad", "Bono navideño"], a: 1 },
+                { q: "¿Qué son las competencias en RRHH?", o: ["Conocimientos, habilidades y actitudes para un trabajo", "Títulos universitarios", "Años de experiencia", "Referencias personales"], a: 0 },
+                { q: "¿Qué implica la gestión de relaciones laborales?", o: ["Reclutamiento", "Evaluación", "Gestión de relación entre empleadores y empleados (sindicatos)", "Capacitación"], a: 2 },
+                { q: "¿Qué es el aprendizaje social?", o: ["Leer libros", "Aprender mediante observación y experiencia directa", "Ir a la escuela", "Memorizar"], a: 1 },
+                { q: "¿Qué es la percepción?", o: ["Ver bien", "Proceso de dar significado al entorno organizando impresiones", "Oír rumores", "Tener intuición"], a: 1 },
+                { q: "¿Qué es el condicionamiento operante?", o: ["Comportamiento es función de sus consecuencias", "Aprender por repetición", "Instinto", "Genética"], a: 0 },
+                { q: "¿Qué relación hay entre satisfacción laboral y satisfacción del cliente?", o: ["La laboral mejora la del cliente", "No hay relación", "Es inversa", "Solo importa el cliente"], a: 0 },
+                { q: "¿Qué fuentes de poder existen?", o: ["Dinero y fuerza", "Legítimo, Coercitivo, Recompensa, Experto, Referente", "Político y Social", "Interno y Externo"], a: 1 },
+                { q: "¿Qué es el liderazgo autocrático?", o: ["Democracia", "Toma de decisiones centralizada", "Dejar hacer", "Inspirador"], a: 1 },
+                { q: "¿Qué es la inteligencia cultural?", o: ["Saber idiomas", "Capacidad de entender y adaptarse a diferentes culturas", "Viajar mucho", "Comer comida exótica"], a: 1 },
+                { q: "¿Qué es el estrés laboral?", o: ["Cansancio físico", "Reacción adversa ante excesiva presión", "Aburrimiento", "Falta de sueño"], a: 1 },
+                { q: "¿Qué es la comunicación asertiva?", o: ["Gritar", "Callar", "Expresar opiniones de forma clara y respetuosa", "Mandar correos"], a: 2 }
+            ]
+        }
+    ];
+
+    // === FUNCIONES PRINCIPALES ===
+
+    // Login
+    function checkPassword() {
+        if(document.getElementById("password-input").value === PASSWORD) {
+            renderLevels();
+            showScreen('level-screen');
+        } else {
+            const err = document.getElementById("error-msg");
+            err.style.display = "block";
+            shake("login-screen");
+        }
+    }
+
+    // Renderizar Niveles
+    function renderLevels() {
+        const container = document.getElementById("levels-container");
+        container.innerHTML = "";
+        
+        questionsByLevel.forEach((lvl, idx) => {
+            const levelNum = idx + 1;
+            const isLocked = levelNum > unlockedLevel;
+            
+            const div = document.createElement("div");
+            div.className = `level-card ${isLocked ? 'locked' : ''}`;
+            div.innerHTML = `
+                <h3 style="margin:0; color: ${isLocked ? '#b2bec3' : '#0984e3'}">${lvl.title}</h3>
+                <p style="margin: 5px 0; font-size: 0.9rem; color: #636e72;">${lvl.desc}</p>
+                <div style="margin-top: 10px; font-weight: bold; color: ${isLocked ? '#b2bec3' : '#00b894'}">
+                    ${isLocked ? '🔒 Bloqueado' : '▶️ Jugar'}
+                </div>
+            `;
+            if(!isLocked) div.onclick = () => startLevel(idx);
+            container.appendChild(div);
+        });
+        
+        updateGlobalProgress();
+    }
+
+    // Iniciar Nivel
+    function startLevel(idx) {
+        currentLevelIndex = idx;
+        currentQuestions = [...questionsByLevel[idx].questions].sort(() => Math.random() - 0.5);
+        qIndex = 0;
+        score = 0;
+        wrongAnswers = [];
+        questionTimes = [];
+        totalPausedTime = 0;
+        isPaused = false;
+        
+        document.getElementById("level-title-display").innerText = questionsByLevel[idx].title;
+        document.getElementById("pause-btn").innerHTML = "⏸️ Pausar";
+        document.getElementById("pause-btn").className = "btn-action btn-pause";
+        
+        showScreen('quiz-screen');
+        loadQuestion();
+    }
+
+    // Cargar Pregunta
+    function loadQuestion() {
+        clearInterval(timer);
+        isPaused = false;
+        document.getElementById("pause-screen").style.display = "none";
+        
+        const q = currentQuestions[qIndex];
+        const progressPercent = ((qIndex) / currentQuestions.length) * 100;
+        
+        document.getElementById("progress-display").innerText = `${qIndex + 1}/${currentQuestions.length}`;
+        document.getElementById("question-progress").style.width = `${progressPercent}%`;
+        document.getElementById("question").innerText = q.q;
+        document.getElementById("score").innerText = score;
+        
+        const optsDiv = document.getElementById("options");
+        optsDiv.innerHTML = "";
+        document.getElementById("next-btn").style.display = "none";
+
+        q.o.forEach((txt, i) => {
+            const btn = document.createElement("button");
+            btn.className = "btn-option";
+            btn.innerText = txt;
+            btn.onclick = () => checkAnswer(btn, i, q.a);
+            optsDiv.appendChild(btn);
+        });
+        
+        startTime = Date.now();
+        startTimer();
+    }
+
+    // Temporizador
+    function startTimer() {
+        clearInterval(timer);
+        timeLeft = userConfig.tiempoPorPregunta;
+        originalTimeLeft = timeLeft;
+        const timerEl = document.getElementById("timer");
+        timerEl.className = "timer";
+        
+        timer = setInterval(() => {
+            if (!isPaused) {
+                timeLeft--;
+                timerEl.innerText = timeLeft;
+                
+                // Actualizar clases según el tiempo restante
+                timerEl.classList.remove("warning", "danger", "paused");
+                
+                if (timeLeft <= Math.floor(userConfig.tiempoPorPregunta * 0.2)) {
+                    timerEl.classList.add("warning");
+                }
+                if (timeLeft <= Math.floor(userConfig.tiempoPorPregunta * 0.1)) {
+                    timerEl.classList.add("danger");
+                }
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    showFeedback("⏰ ¡Tiempo agotado!", "error");
+                    setTimeout(() => {
+                        if(qIndex < currentQuestions.length - 1) {
+                            qIndex++;
+                            loadQuestion();
+                        } else {
+                            showResults();
+                        }
+                    }, 1000);
+                }
+            }
+        }, 1000);
+    }
+
+    // PAUSA - Toggle para pausar/reanudar
+    function togglePause() {
+        if (isPaused) {
+            resumeQuiz();
+        } else {
+            pauseQuiz();
+        }
+    }
+
+    // Pausar el quiz
+    function pauseQuiz() {
+        if (isPaused) return;
+        
+        isPaused = true;
+        pauseStartTime = Date.now();
+        
+        // Guardar el tiempo actual
+        originalTimeLeft = timeLeft;
+        
+        // Actualizar botón
+        document.getElementById("pause-btn").innerHTML = "▶️ Reanudar";
+        document.getElementById("pause-btn").className = "btn-action btn-resume";
+        
+        // Actualizar temporizador visual
+        const timerEl = document.getElementById("timer");
+        timerEl.classList.add("paused");
+        
+        // Actualizar estadísticas en pantalla de pausa
+        document.getElementById("pause-time").textContent = originalTimeLeft;
+        document.getElementById("pause-question").textContent = qIndex + 1;
+        document.getElementById("pause-total").textContent = currentQuestions.length;
+        document.getElementById("pause-score").textContent = score;
+        document.getElementById("pause-progress").textContent = Math.round(((qIndex) / currentQuestions.length) * 100);
+        
+        // Mostrar pantalla de pausa
+        document.getElementById("pause-screen").style.display = "flex";
+        
+        // Deshabilitar opciones de respuesta
+        const options = document.querySelectorAll(".btn-option");
+        options.forEach(option => {
+            option.disabled = true;
+        });
+        
+        // Mostrar mensaje
+        showFeedback("⏸️ Simulador en pausa", "info");
+    }
+
+    // Reanudar el quiz
+    function resumeQuiz() {
+        if (!isPaused) return;
+        
+        isPaused = false;
+        
+        // Calcular tiempo pausado
+        if (pauseStartTime) {
+            const pauseDuration = (Date.now() - pauseStartTime) / 1000;
+            totalPausedTime += pauseDuration;
+            pauseStartTime = null;
+        }
+        
+        // Actualizar botón
+        document.getElementById("pause-btn").innerHTML = "⏸️ Pausar";
+        document.getElementById("pause-btn").className = "btn-action btn-pause";
+        
+        // Quitar clase paused del temporizador
+        const timerEl = document.getElementById("timer");
+        timerEl.classList.remove("paused");
+        
+        // Ocultar pantalla de pausa
+        document.getElementById("pause-screen").style.display = "none";
+        
+        // Rehabilitar opciones de respuesta
+        const options = document.querySelectorAll(".btn-option");
+        options.forEach(option => {
+            option.disabled = false;
+        });
+        
+        showFeedback("▶️ Simulador reanudado", "success");
+    }
+
+    // Salir al menú desde pausa
+    function goToLevelsFromPause() {
+        if (confirm("¿Estás seguro de que quieres salir al menú? Se perderá el progreso de esta pregunta.")) {
+            resumeQuiz();
+            goToLevels();
+        }
+    }
+
+    // Reiniciar nivel desde pausa
+    function restartLevelFromPause() {
+        if (confirm("¿Estás seguro de que quieres reiniciar este nivel? Se perderá todo el progreso actual.")) {
+            resumeQuiz();
+            startLevel(currentLevelIndex);
+        }
+    }
+
+    // Verificar Respuesta
+    function checkAnswer(btn, selected, correct) {
+        clearInterval(timer);
+        
+        // Si está pausado, no permitir responder
+        if (isPaused) {
+            showFeedback("⏸️ Primero reanuda el simulador", "error");
+            return;
+        }
+        
+        // Registrar tiempo de respuesta (sin contar pausas)
+        const responseTime = ((Date.now() - startTime) / 1000) - totalPausedTime;
+        questionTimes.push(responseTime);
+        totalPausedTime = 0; // Resetear tiempo pausado para siguiente pregunta
+        
+        const allBtns = document.querySelectorAll(".btn-option");
+        allBtns.forEach(b => b.disabled = true);
+
+        // Efecto visual
+        if(userConfig.animaciones) {
+            btn.style.transform = "scale(0.98)";
+        }
+
+        if(selected === correct) {
+            btn.classList.add("correct");
+            score++;
+            document.getElementById("score").innerText = score;
+            showFeedback("✓ ¡Correcto!", "success");
+        } else {
+            btn.classList.add("incorrect");
+            allBtns[correct].classList.add("correct");
+            
+            // Guardar error para repaso
+            wrongAnswers.push({
+                pregunta: currentQuestions[qIndex].q,
+                respuestaElegida: btn.innerText,
+                respuestaCorrecta: allBtns[correct].innerText
+            });
+            
+            showFeedback(`✗ La respuesta correcta era: "${allBtns[correct].innerText}"`, "error");
+        }
+
+        // Continuar después de 1.5 segundos
+        setTimeout(() => {
+            if(qIndex < currentQuestions.length - 1) {
+                qIndex++;
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }, 1500);
+    }
+
+    // Resultados
+    function showResults() {
+        clearInterval(timer);
+        isPaused = false;
+        document.getElementById("pause-screen").style.display = "none";
+        
+        const lvl = questionsByLevel[currentLevelIndex];
+        const passed = score >= lvl.minScore;
+        const totalQuestions = currentQuestions.length;
+        const percentage = Math.round((score / totalQuestions) * 100);
+        
+        document.getElementById("final-score").innerText = `${score}/${totalQuestions} (${percentage}%)`;
+        
+        const title = document.getElementById("result-title");
+        const msg = document.getElementById("result-msg");
+        const emoji = document.getElementById("result-emoji");
+        const reviewBtn = document.getElementById("review-btn");
+
+        if(passed) {
+            emoji.innerText = "🎉";
+            title.innerText = "¡Nivel Superado!";
+            title.style.color = "#00b894";
+            msg.innerHTML = `
+                <p>¡Felicidades! Has demostrado dominar estos conceptos.</p>
+                ${currentLevelIndex + 1 >= unlockedLevel ? 
+                    '<p style="color: #0984e3; font-weight: bold;">🔓 ¡Nuevo nivel desbloqueado!</p>' : 
+                    ''
+                }
+            `;
+            
+            if(currentLevelIndex + 1 >= unlockedLevel) {
+                unlockedLevel++;
+                localStorage.setItem('adminSim_level', unlockedLevel);
+            }
+            
+            reviewBtn.style.display = wrongAnswers.length > 0 ? 'inline-block' : 'none';
+        } else {
+            emoji.innerText = "📚";
+            title.innerText = "Sigue Estudiando";
+            title.style.color = "#d63031";
+            msg.innerHTML = `
+                <p>Necesitas ${lvl.minScore} aciertos para aprobar.</p>
+                <p>Te faltaron ${lvl.minScore - score} respuestas correctas.</p>
+            `;
+            reviewBtn.style.display = 'inline-block';
+        }
+        
+        showScreen('result-screen');
+    }
+
+    // Repaso de errores
+    function reviewWrongAnswers() {
+        const storedErrors = JSON.parse(localStorage.getItem('adminSim_wrongAnswers')) || [];
+        const allErrors = [...wrongAnswers, ...storedErrors];
+        
+        if(allErrors.length === 0) {
+            alert("¡Perfecto! No tienes errores para repasar.");
+            return;
+        }
+        
+        showScreen('review-screen');
+        const container = document.getElementById("review-container");
+        container.innerHTML = allErrors.map((item, idx) => `
+            <div class="review-item">
+                <p><strong>Pregunta ${idx + 1}:</strong> ${item.pregunta}</p>
+                <p style="color: #d63031;">❌ Tu respuesta: ${item.respuestaElegida}</p>
+                <p style="color: #00b894;">✅ Respuesta correcta: ${item.respuestaCorrecta}</p>
+            </div>
+        `).join('');
+        
+        // Limpiar errores después de repasar
+        if(confirm("¿Deseas limpiar el historial de errores después de repasar?")) {
+            localStorage.removeItem('adminSim_wrongAnswers');
+        }
+    }
+
+    // Configuración
+    function showConfig() {
+        const modalHTML = `
+            <div class="card" style="max-width: 500px; position: relative;">
+                <div class="simulator-header" style="justify-content: center; margin-bottom: 20px;">
+                    <span class="simulator-icon">⚙️</span>
+                    <h3 style="color: #2c3e50; margin: 0;">Configuración del Simulador</h3>
+                </div>
+                <div style="text-align: left; margin: 20px;">
+                    <div class="config-item">
+                        <label>Tiempo por pregunta:</label>
+                        <input type="range" id="tiempoRange" min="30" max="120" value="${userConfig.tiempoPorPregunta}" style="width: 100%;">
+                        <div style="text-align: center; font-weight: bold; color: #0984e3;" id="tiempoValue">${userConfig.tiempoPorPregunta} segundos</div>
+                    </div>
+                    
+                    <div class="config-item">
+                        <label>
+                            <input type="checkbox" id="modoDificil" ${userConfig.modoDificil ? 'checked' : ''}>
+                            Modo difícil (sin feedback inmediato)
+                        </label>
+                    </div>
+                    
+                    <div class="config-item">
+                        <label>
+                            <input type="checkbox" id="mostrarExplicaciones" ${userConfig.mostrarExplicaciones ? 'checked' : ''}>
+                            Mostrar explicaciones de respuestas
+                        </label>
+                    </div>
+                    
+                    <div class="config-item">
+                        <label>
+                            <input type="checkbox" id="animaciones" ${userConfig.animaciones ? 'checked' : ''}>
+                            Activar animaciones
+                        </label>
+                    </div>
+                    
+                    <div class="config-item">
+                        <label>
+                            <input type="checkbox" id="pausaAutomatica" ${userConfig.pausaAutomatica ? 'checked' : ''}>
+                            Pausa automática al cambiar de ventana
+                        </label>
+                    </div>
+                </div>
+                <button class="btn-action" onclick="saveConfig()">💾 Guardar Configuración</button>
+                <button class="btn-action" style="background: #636e72; margin-top: 10px;" onclick="closeModal()">❌ Cerrar</button>
+            </div>
+        `;
+        
+        const modal = document.createElement('div');
+        modal.className = 'modal-overlay';
+        modal.id = 'config-modal';
+        modal.innerHTML = modalHTML;
+        document.body.appendChild(modal);
+        
+        // Actualizar valor del slider
+        document.getElementById('tiempoRange').addEventListener('input', function() {
+            document.getElementById('tiempoValue').textContent = this.value + ' segundos';
+        });
+    }
+
+    function saveConfig() {
+        userConfig = {
+            tiempoPorPregunta: parseInt(document.getElementById('tiempoRange').value),
+            modoDificil: document.getElementById('modoDificil').checked,
+            mostrarExplicaciones: document.getElementById('mostrarExplicaciones').checked,
+            animaciones: document.getElementById('animaciones').checked,
+            sonidos: userConfig.sonidos,
+            pausaAutomatica: document.getElementById('pausaAutomatica').checked
+        };
+        
+        localStorage.setItem('adminSim_config', JSON.stringify(userConfig));
+        closeModal();
+        showFeedback("✅ Configuración guardada", "success");
+    }
+
+    function closeModal() {
+        const modal = document.getElementById('config-modal');
+        if(modal) modal.remove();
+    }
+
+    // Estadísticas
+    function showStats() {
+        const totalQuestions = questionsByLevel.reduce((sum, lvl) => sum + lvl.questions.length, 0);
+        const answeredQuestions = Math.min((unlockedLevel - 1) * 25, totalQuestions);
+        const accuracy = localStorage.getItem('adminSim_accuracy') || "0%";
+        
+        document.getElementById('stat-level').textContent = unlockedLevel;
+        document.getElementById('stat-accuracy').textContent = accuracy;
+        document.getElementById('stat-questions').textContent = answeredQuestions;
+        document.getElementById('stat-time').textContent = questionTimes.length > 0 ? 
+            Math.round(questionTimes.reduce((a, b) => a + b, 0) / questionTimes.length) + "s" : "0s";
+        
+        // Estadísticas detalladas
+        const detailedHTML = `
+            <h4>📈 Progreso por Nivel:</h4>
+            ${questionsByLevel.map((lvl, idx) => `
+                <div style="margin: 10px 0; padding: 10px; background: #f1f2f6; border-radius: 5px;">
+                    <strong>${lvl.title}</strong>
+                    <div style="display: flex; align-items: center; margin-top: 5px;">
+                        <div style="flex-grow: 1; height: 8px; background: #dfe6e9; border-radius: 4px; overflow: hidden;">
+                            <div style="height: 100%; background: ${idx + 1 <= unlockedLevel ? '#00b894' : '#b2bec3'}; width: ${idx + 1 < unlockedLevel ? '100%' : idx + 1 === unlockedLevel ? '50%' : '0%'};"></div>
+                        </div>
+                        <span style="margin-left: 10px; font-size: 0.9rem;">
+                            ${idx + 1 < unlockedLevel ? '✅ Completado' : idx + 1 === unlockedLevel ? '⏳ En progreso' : '🔒 Bloqueado'}
+                        </span>
+                    </div>
+                </div>
+            `).join('')}
+        `;
+        
+        document.getElementById('detailed-stats').innerHTML = detailedHTML;
+        showScreen('stats-screen');
+    }
+
+    // Exportar resultados
+    function exportResults() {
+        const results = {
+            fecha: new Date().toLocaleString(),
+            simulador: "Simulador de Administración",
+            nivelCompletado: currentLevelIndex + 1,
+            puntuacion: score,
+            totalPreguntas: currentQuestions.length,
+            porcentaje: Math.round((score / currentQuestions.length) * 100),
+            nivelSuperado: score >= questionsByLevel[currentLevelIndex].minScore,
+            tiempoPromedio: questionTimes.length > 0 ? 
+                Math.round(questionTimes.reduce((a, b) => a + b, 0) / questionTimes.length) : 0,
+            erroresCometidos: wrongAnswers.length,
+            tiempoTotalPausado: Math.round(totalPausedTime) + "s"
+        };
+        
+        // Crear y descargar archivo JSON
+        const blob = new Blob([JSON.stringify(results, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `resultados_simulador_administracion_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        
+        showFeedback("📄 Resultados exportados correctamente", "success");
+    }
+
+    // Utilidades
+    function showScreen(id) {
+        document.querySelectorAll('.card').forEach(c => c.style.display = 'none');
+        document.getElementById(id).style.display = 'block';
+    }
+    
+    function goToLevels() { 
+        // Guardar errores en localStorage
+        if(wrongAnswers.length > 0) {
+            const stored = JSON.parse(localStorage.getItem('adminSim_wrongAnswers')) || [];
+            localStorage.setItem('adminSim_wrongAnswers', JSON.stringify([...stored, ...wrongAnswers]));
+        }
+        
+        renderLevels(); 
+        showScreen('level-screen'); 
+    }
+    
+    function logout() { 
+        document.getElementById("password-input").value = ""; 
+        document.getElementById("error-msg").style.display = "none";
+        showScreen('login-screen'); 
+    }
+    
+    function resetProgress() {
+        if(confirm("¿Estás seguro de que quieres borrar TODO tu progreso? Esto incluye niveles desbloqueados, estadísticas y errores guardados.")) {
+            localStorage.removeItem('adminSim_level');
+            localStorage.removeItem('adminSim_wrongAnswers');
+            localStorage.removeItem('adminSim_config');
+            unlockedLevel = 1;
+            userConfig = {
+                tiempoPorPregunta: 60,
+                modoDificil: false,
+                mostrarExplicaciones: true,
+                sonidos: true,
+                animaciones: true,
+                pausaAutomatica: true
+            };
+            renderLevels();
+            showFeedback("🔄 Progreso reiniciado", "success");
+        }
+    }
+
+    function updateGlobalProgress() {
+        const totalQuestions = questionsByLevel.reduce((sum, lvl) => sum + lvl.questions.length, 0);
+        const completed = Math.min((unlockedLevel - 1) * 25, totalQuestions);
+        const percent = Math.min((completed / totalQuestions) * 100, 100);
+        
+        document.getElementById("global-progress").style.width = `${percent}%`;
+        document.getElementById("progress-text").innerText = `Progreso general: ${Math.round(percent)}%`;
+    }
+
+    function showFeedback(text, type) {
+        if(!userConfig.mostrarExplicaciones && type === 'error') return;
+        
+        const feedback = document.createElement('div');
+        feedback.className = `feedback ${type}`;
+        feedback.innerHTML = text;
+        feedback.style.animation = 'fadeIn 0.3s';
+        
+        const quizScreen = document.getElementById('quiz-screen');
+        if(quizScreen.style.display === 'block') {
+            document.querySelector('.question-text').after(feedback);
+            setTimeout(() => feedback.remove(), 2000);
+        }
+    }
+
+    function shake(id) {
+        const el = document.getElementById(id);
+        if(!userConfig.animaciones) return;
+        
+        el.style.transform = "translateX(10px)";
+        setTimeout(() => el.style.transform = "translateX(-10px)", 100);
+        setTimeout(() => el.style.transform = "translateX(0)", 200);
+    }
+
+    // Detectar tecla ESC para pausar/reanudar
+    document.addEventListener('keydown', function(event) {
+        // Solo funciona en pantalla de quiz
+        if (document.getElementById('quiz-screen').style.display === 'block') {
+            if (event.key === 'Escape' || event.key === ' ') {
+                event.preventDefault();
+                togglePause();
+            }
+        }
+        
+        // Cerrar pausa con ESC
+        if (document.getElementById('pause-screen').style.display === 'flex') {
+            if (event.key === 'Escape') {
+                resumeQuiz();
+            }
+        }
+    });
+
+    // Pausa automática al cambiar de ventana
+    let isWindowActive = true;
+    
+    window.addEventListener('blur', function() {
+        if (userConfig.pausaAutomatica && 
+            document.getElementById('quiz-screen').style.display === 'block' && 
+            !isPaused) {
+            pauseQuiz();
+        }
+        isWindowActive = false;
+    });
+    
+    window.addEventListener('focus', function() {
+        isWindowActive = true;
+    });
+
+    // Clic fuera de la pantalla de pausa para reanudar
+    document.getElementById('pause-screen').addEventListener('click', function(event) {
+        if (event.target === this) {
+            resumeQuiz();
+        }
+    });
+
+    // Inicialización
+    window.onload = function() {
+        updateGlobalProgress();
+        
+        // Intentar cargar desde localStorage
+        const savedConfig = localStorage.getItem('adminSim_config');
+        if(savedConfig) {
+            userConfig = JSON.parse(savedConfig);
+        }
+    };
+</script>
+
+</body>
+</html>
